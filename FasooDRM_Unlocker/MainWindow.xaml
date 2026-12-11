@@ -5,8 +5,236 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:FasooDRM_Unlocker"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        Title="Fasoo DRM Unlocker"
+        Height="700" Width="1000"
+        MinHeight="560" MinWidth="820"
+        WindowStartupLocation="CenterScreen"
+        Background="#F7F8FA"
+        FontFamily="Segoe UI"
+        FontSize="13"
+        TextOptions.TextFormattingMode="Display"
+        Closing="Window_Closing">
 
+    <Window.Resources>
+        <Style x:Key="ButtonBase" TargetType="Button">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="18,0"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}"
+                                              RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+            <Setter Property="Background" Value="#EEF2F7"/>
+            <Setter Property="BorderBrush" Value="#BEC6D2"/>
+            <Setter Property="Foreground" Value="#232F3E"/>
+        </Style>
+
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+            <Setter Property="Background" Value="#1E8E3E"/>
+            <Setter Property="BorderBrush" Value="#1E8E3E"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#EEF2F7"/>
+            <Setter Property="Foreground" Value="#232F3E"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="BorderBrush" Value="#DEE3EA"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        </Style>
+
+        <Style TargetType="DataGridRow">
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="ToolTip" Value="{Binding FullName}"/>
+        </Style>
+
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="Margin" Value="10,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="92"/>
+            <RowDefinition Height="58"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="168"/>
+            <RowDefinition Height="26"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#0B3D6B">
+            <StackPanel Margin="24,0,24,0" VerticalAlignment="Center">
+                <TextBlock Text="FASOO DRM UNLOCKER"
+                           FontSize="26" FontWeight="Bold" Foreground="White"/>
+                <TextBlock Text="Chọn file Word · Excel · PowerPoint cần mở khóa (Fasoo DRM)"
+                           FontSize="13" Foreground="#C6DBF0" Margin="2,4,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="#DEE3EA" BorderThickness="0,0,0,1">
+            <Grid Margin="16,11,16,11">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <Button x:Name="PickButton"
+                            Content="Chọn file..."
+                            Width="120"
+                            ToolTip="Chọn file cần mở khóa"
+                            Style="{StaticResource SecondaryButton}"
+                            Click="PickButton_Click"/>
+                    <Button x:Name="ScanButton"
+                            Content="Quét lại"
+                            Width="100"
+                            Margin="10,0,0,0"
+                            Style="{StaticResource SecondaryButton}"
+                            Click="ScanButton_Click"/>
+                    <Button x:Name="UnlockButton"
+                            Content="MỞ KHÓA"
+                            Width="150"
+                            Margin="10,0,0,0"
+                            ToolTip="Mở các file đã chọn và lưu bản _unlocked"
+                            Style="{StaticResource PrimaryButton}"
+                            Click="UnlockButton_Click"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1"
+                           Text="Kết quả: &lt;tên&gt;_unlocked.&lt;ext&gt; cạnh file gốc"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="#6E7887"
+                           TextTrimming="CharacterEllipsis"
+                           Margin="16,0,0,0"/>
+            </Grid>
+        </Border>
+
+        <DataGrid x:Name="DocumentsGrid"
+                  Grid.Row="2"
+                  Margin="16,12,16,6"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  CanUserAddRows="False"
+                  CanUserDeleteRows="False"
+                  CanUserReorderColumns="False"
+                  CanUserResizeRows="False"
+                  HeadersVisibility="Column"
+                  RowHeaderWidth="0"
+                  SelectionMode="Single"
+                  SelectionUnit="FullRow"
+                  GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="#EDF0F4"
+                  Background="White"
+                  BorderBrush="#DEE3EA"
+                  BorderThickness="1"
+                  RowBackground="White"
+                  AlternatingRowBackground="#FAFBFC"
+                  AlternationCount="2"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Auto">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Ứng dụng"
+                                    Binding="{Binding AppName}"
+                                    Width="110"
+                                    ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Tài liệu"
+                                    Binding="{Binding FileName}"
+                                    Width="*"
+                                    ElementStyle="{StaticResource CellText}"/>
+                <DataGridTemplateColumn Header="Thư mục" Width="130">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button Content="Mở thư mục"
+                                    Height="25"
+                                    Padding="10,0"
+                                    Margin="6,2"
+                                    FontSize="11.5"
+                                    FontWeight="SemiBold"
+                                    Cursor="Hand"
+                                    ToolTip="Mở thư mục chứa file đã mở khóa"
+                                    Style="{StaticResource SecondaryButton}"
+                                    IsEnabled="{Binding HasOutput}"
+                                    Click="OpenFolderButton_Click"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Trạng thái"
+                                    Binding="{Binding Status}"
+                                    Width="300"
+                                    ElementStyle="{StaticResource CellText}"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Border Grid.Row="3" Margin="16,0,16,10" Background="White"
+                BorderBrush="#DEE3EA" BorderThickness="1">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="26"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="NHẬT KÝ"
+                           Margin="14,7,14,0"
+                           FontSize="11" FontWeight="SemiBold" Foreground="#788291"/>
+                <TextBox x:Name="LogBox"
+                         Grid.Row="1"
+                         Margin="14,0,14,10"
+                         IsReadOnly="True"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         FontFamily="Consolas"
+                         FontSize="12"
+                         Foreground="#2D3746"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto"
+                         TextWrapping="NoWrap"
+                         AcceptsReturn="True"/>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="4" Background="#ECEFF4" BorderBrush="#DEE3EA" BorderThickness="0,1,0,0">
+            <TextBlock x:Name="StatusText"
+                       Text="Sẵn sàng."
+                       Margin="12,0"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       Foreground="#3C4655"/>
+        </Border>
     </Grid>
 </Window>

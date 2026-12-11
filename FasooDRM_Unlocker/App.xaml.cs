@@ -1,6 +1,4 @@
-﻿using System.Configuration;
-using System.Data;
-using System.Windows;
+﻿using System.Windows;
 
 namespace FasooDRM_Unlocker
 {
@@ -9,6 +7,20 @@ namespace FasooDRM_Unlocker
     /// </summary>
     public partial class App : Application
     {
-    }
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
 
+            if (e.Args.Any(a => a.Equals("--auto", StringComparison.OrdinalIgnoreCase)
+                             || a.Equals("/auto", StringComparison.OrdinalIgnoreCase)))
+            {
+                Shutdown(AutoRunner.Run(e.Args));
+                return;
+            }
+
+            var window = new MainWindow();
+            MainWindow = window;
+            window.Show();
+        }
+    }
 }
