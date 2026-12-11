@@ -17,4 +17,8 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\FasooDRM.Core\FasooDRM.Core.csproj" />
+  </ItemGroup>
+
 </Project>

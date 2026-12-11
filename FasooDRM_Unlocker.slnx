@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="FasooDRM.Core/FasooDRM.Core.csproj" />
   <Project Path="FasooDRM_Unlocker/FasooDRM_Unlocker.csproj" />
 </Solution>

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>FasooDRM.Core</AssemblyName>
+    <RootNamespace>FasooDRM.Core</RootNamespace>
+    <Product>Fasoo DRM Core</Product>
+    <AssemblyTitle>Fasoo DRM Core</AssemblyTitle>
+    <Company>TOPV</Company>
+    <Version>1.0.0</Version>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using FasooDRM.Core;
 using Microsoft.Win32;
 
 namespace FasooDRM_Unlocker
@@ -90,17 +91,11 @@ namespace FasooDRM_Unlocker
             UpdateActions();
         }
 
-        private async void UnlockButton_Click(object sender, RoutedEventArgs e)
+        private void UnlockButton_Click(object sender, RoutedEventArgs e)
         {
             if (_busy) return;
 
-            var targets = Documents
-                .Where(r => File.Exists(r.FullName))
-                .Select(r => r.FullName)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            if (targets.Count == 0)
+            if (Documents.Count == 0)
             {
                 MessageBox.Show(this,
                     "Không có tài liệu nào để mở khóa.\nHãy bấm \"Chọn file...\" hoặc mở file bằng Word / Excel / PowerPoint rồi bấm Quét lại.",
@@ -108,121 +103,13 @@ namespace FasooDRM_Unlocker
                 return;
             }
 
-            _busy = true;
-            SetBusy(true);
+            var targets = Documents
+                .Select(r => r.FullName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
             Log("Bắt đầu mở khóa...");
-
-            try
-            {
-                List<DocEntry> openDocs = OfficeUnlocker.Scan(out _);
-                var openPaths = new HashSet<string>(
-                    openDocs.Select(d => d.FullName), StringComparer.OrdinalIgnoreCase);
-                var toLaunch = targets.Where(f => !openPaths.Contains(f)).ToList();
-
-                foreach (string file in toLaunch)
-                {
-                    DocumentRow? row = FindRow(file);
-                    if (row is not null) row.Status = "Đang mở...";
-
-                    try
-                    {
-                        // Fasoo blocks COM Open, so the document is opened through
-                        // the shell and then discovered again in the ROT.
-                        Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
-                        Log("Đang mở: " + Path.GetFileName(file));
-                    }
-                    catch (Exception ex)
-                    {
-                        if (row is not null) row.Status = "Lỗi: không mở được file";
-                        Log("[LỖI] Không mở được " + Path.GetFileName(file) + ": " + OfficeUnlocker.Describe(ex));
-                    }
-                }
-
-                HashSet<string> found;
-                if (toLaunch.Count == 0)
-                {
-                    found = new HashSet<string>(targets, StringComparer.OrdinalIgnoreCase);
-                }
-                else
-                {
-                    StatusText.Text = "Đang chờ Office mở tài liệu...";
-                    found = await WaitForFilesAsync(targets);
-                    ScanDocuments();
-                }
-
-                var ready = targets.Where(found.Contains).ToList();
-                foreach (string file in targets.Where(f => !found.Contains(f)))
-                {
-                    DocumentRow? row = FindRow(file);
-                    if (row is not null) row.Status = "Lỗi: không mở được tài liệu";
-                    Log("[LỖI] Không thấy tài liệu mở: " + Path.GetFileName(file) +
-                        " (Office có thể đang hiện hộp thoại).");
-                }
-
-                if (ready.Count == 0)
-                {
-                    _busy = false;
-                    SetBusy(false);
-                    StatusText.Text = "Không mở được tài liệu nào.";
-                    MessageBox.Show(this,
-                        "Không mở được tài liệu nào trong Office.\nHãy kiểm tra Office đang chạy rồi thử lại.",
-                        "Fasoo DRM Unlocker", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
-                if (ready.Count < targets.Count)
-                    Log($"{ready.Count}/{targets.Count} file đã mở, chỉ mở khóa các file này.");
-
-                BeginUnlock(() => OfficeUnlocker.UnlockFiles(ready, null, ReportProgress));
-            }
-            catch (Exception ex)
-            {
-                _busy = false;
-                SetBusy(false);
-                Log("Lỗi: " + OfficeUnlocker.Describe(ex));
-                MessageBox.Show(this, "Không thể mở khóa:\n" + OfficeUnlocker.Describe(ex),
-                    "Fasoo DRM Unlocker", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        private async Task<HashSet<string>> WaitForFilesAsync(IReadOnlyCollection<string> files)
-        {
-            var wanted = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
-            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            DateTime deadline = DateTime.UtcNow.AddSeconds(60);
-            int lastCount = -1;
-
-            while (DateTime.UtcNow < deadline)
-            {
-                try
-                {
-                    List<DocEntry> docs = OfficeUnlocker.Scan(out _);
-                    found.Clear();
-                    foreach (DocEntry doc in docs)
-                    {
-                        string full;
-                        try { full = Path.GetFullPath(doc.FullName); }
-                        catch { continue; }
-                        if (wanted.Contains(full)) found.Add(full);
-                    }
-
-                    if (found.Count != lastCount)
-                    {
-                        lastCount = found.Count;
-                        StatusText.Text = $"Đang mở tài liệu... ({found.Count}/{wanted.Count})";
-                    }
-
-                    if (found.Count == wanted.Count) break;
-                }
-                catch
-                {
-                    // Office can be busy while starting; try again.
-                }
-
-                await Task.Delay(800);
-            }
-
-            return found;
+            BeginUnlock(() => OfficeUnlocker.UnlockPaths(targets, null, ReportProgress, ReportStatus));
         }
 
         /// <summary>
@@ -304,6 +191,16 @@ namespace FasooDRM_Unlocker
         private void ReportProgress(UnlockResult result)
         {
             Dispatcher.BeginInvoke(new Action(() => ApplyResult(result)));
+        }
+
+        private void ReportStatus(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                StatusText.Text = message;
+                Log(message);
+            }));
         }
 
         private void ApplyResult(UnlockResult result)

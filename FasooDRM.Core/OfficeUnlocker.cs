@@ -1,8 +1,9 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace FasooDRM_Unlocker;
+namespace FasooDRM.Core;
 
 public enum OfficeApp
 {
@@ -249,6 +250,157 @@ public static class OfficeUnlocker
                 Message = $"Không tìm thấy tài liệu đang mở trong {AppName(app)}.",
             });
         }
+
+        return results;
+    }
+
+    /// <summary>
+    /// High-level entry point for GUI/CLI clients:
+    /// opens the given files in Office through the shell when they are not
+    /// already open (Fasoo blocks COM Open), waits until they register in the
+    /// ROT, then unlocks only those files.
+    /// <paramref name="status"/> receives human-readable progress messages.
+    /// </summary>
+    public static List<UnlockResult> UnlockPaths(
+        IEnumerable<string> paths,
+        string? outputDir = null,
+        Action<UnlockResult>? progress = null,
+        Action<string>? status = null,
+        TimeSpan? openTimeout = null)
+    {
+        var results = new List<UnlockResult>();
+        var requested = new List<(string Path, OfficeApp App)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string raw in paths)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+
+            string full;
+            try { full = Path.GetFullPath(raw); }
+            catch { continue; }
+            if (!seen.Add(full)) continue;
+
+            OfficeApp? app = AppForPath(full);
+            if (app is null)
+            {
+                Report(results, progress, new UnlockResult
+                {
+                    Source = full,
+                    Message = "Định dạng tệp không được hỗ trợ.",
+                });
+                continue;
+            }
+
+            if (!File.Exists(full))
+            {
+                Report(results, progress, new UnlockResult
+                {
+                    App = app.Value,
+                    Source = full,
+                    Message = "Tệp không tồn tại.",
+                });
+                continue;
+            }
+
+            requested.Add((full, app.Value));
+        }
+
+        if (requested.Count == 0) return results;
+
+        List<DocEntry> openDocs;
+        try { openDocs = Scan(out _); }
+        catch { openDocs = new List<DocEntry>(); }
+
+        var openPaths = new HashSet<string>(
+            openDocs.Select(d => d.FullName), StringComparer.OrdinalIgnoreCase);
+
+        var failedLaunch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var toOpen = requested
+            .Where(x => !openPaths.Contains(x.Path))
+            .ToList();
+
+        foreach ((string path, OfficeApp app) in toOpen)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                status?.Invoke("Đang mở: " + Path.GetFileName(path));
+            }
+            catch (Exception ex)
+            {
+                failedLaunch.Add(path);
+                Report(results, progress, new UnlockResult
+                {
+                    App = app,
+                    Source = path,
+                    Message = "Không mở được file: " + Describe(ex),
+                });
+            }
+        }
+
+        var waiting = new HashSet<string>(
+            toOpen.Select(x => x.Path).Where(p => !failedLaunch.Contains(p)),
+            StringComparer.OrdinalIgnoreCase);
+
+        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (waiting.Count > 0)
+        {
+            TimeSpan timeout = openTimeout.GetValueOrDefault(TimeSpan.FromSeconds(60));
+            if (timeout <= TimeSpan.Zero) timeout = TimeSpan.FromSeconds(60);
+
+            DateTime deadline = DateTime.UtcNow.Add(timeout);
+            int lastCount = -1;
+
+            while (DateTime.UtcNow < deadline)
+            {
+                try
+                {
+                    List<DocEntry> docs = Scan(out _);
+                    found.Clear();
+                    foreach (DocEntry doc in docs)
+                    {
+                        if (waiting.Contains(doc.FullName)) found.Add(doc.FullName);
+                    }
+                }
+                catch
+                {
+                    // Office can be busy while starting; try again.
+                }
+
+                if (found.Count != lastCount)
+                {
+                    lastCount = found.Count;
+                    status?.Invoke($"Đang mở tài liệu... ({found.Count}/{waiting.Count})");
+                }
+
+                if (found.Count == waiting.Count) break;
+                Thread.Sleep(800);
+            }
+        }
+
+        var appByPath = requested.ToDictionary(
+            x => x.Path, x => x.App, StringComparer.OrdinalIgnoreCase);
+
+        foreach (string path in waiting)
+        {
+            if (found.Contains(path)) continue;
+            OfficeApp app = appByPath[path];
+            Report(results, progress, new UnlockResult
+            {
+                App = app,
+                Source = path,
+                Message = $"Không thấy tài liệu mở trong {AppName(app)} (Office có thể đang hiện hộp thoại).",
+            });
+        }
+
+        var ready = requested
+            .Where(x => openPaths.Contains(x.Path) || found.Contains(x.Path))
+            .Select(x => x.Path)
+            .ToList();
+
+        if (ready.Count > 0)
+            results.AddRange(UnlockFiles(ready, outputDir, progress));
 
         return results;
     }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using FasooDRM.Core;
 
 namespace FasooDRM_Unlocker;
 

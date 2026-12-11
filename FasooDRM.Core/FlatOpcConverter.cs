@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 
-namespace FasooDRM_Unlocker;
+namespace FasooDRM.Core;
 
 /// <summary>
 /// Word exposes a DRM-free copy of the document through Document.WordOpenXML,
